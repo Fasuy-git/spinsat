@@ -8,18 +8,19 @@ import numpy as np
 def euler_to_quaternions(phi, theta, psi):
     """ZYX Conversion from euler angles to quaternion vector"""
     # https://en.wikipedia.org/wiki/Conversion_between_quaternions_and_Euler_angles
-    q0 = np.cos(phi / 2) * np.cos(theta / 2) * np.cos(psi / 2) + np.sin(
-        phi / 2
-    ) * np.sin(theta / 2) * np.sin(psi / 2)
-    q1 = np.sin(phi / 2) * np.cos(theta / 2) * np.cos(psi / 2) - np.cos(
-        phi / 2
-    ) * np.sin(theta / 2) * np.sin(psi / 2)
-    q2 = np.cos(phi / 2) * np.sin(theta / 2) * np.cos(psi / 2) + np.sin(
-        phi / 2
-    ) * np.cos(theta / 2) * np.sin(psi / 2)
-    q3 = np.cos(phi / 2) * np.cos(theta / 2) * np.sin(psi / 2) - np.sin(
-        phi / 2
-    ) * np.sin(theta / 2) * np.cos(psi / 2)
+
+    q0 = np.cos(phi / 2) * np.cos(theta / 2) * np.cos(psi / 2)
+    q0 += np.sin(phi / 2) * np.sin(theta / 2) * np.sin(psi / 2)
+
+    q1 = np.sin(phi / 2) * np.cos(theta / 2) * np.cos(psi / 2)
+    q1 -= np.cos(phi / 2) * np.sin(theta / 2) * np.sin(psi / 2)
+
+    q2 = np.cos(phi / 2) * np.sin(theta / 2) * np.cos(psi / 2)
+    q2 += np.sin(phi / 2) * np.cos(theta / 2) * np.sin(psi / 2)
+
+    q3 = np.cos(phi / 2) * np.cos(theta / 2) * np.sin(psi / 2)
+    q3 -= np.sin(phi / 2) * np.sin(theta / 2) * np.cos(psi / 2)
+
     return [q0, q1, q2, q3]
 
 
