@@ -5,9 +5,22 @@ from pathlib import Path
 import numpy as np
 
 
+def torque_free_dynamics(omega, inertia):
+    """Computes angular momentum and angular acc vectors from inertia matrix and omega"""
+    # Link: https://en.wikipedia.org/wiki/Euler%27s_equations_(rigid_body_dynamics)
+
+    # Compute angular momentum vector and inverted inertia matrix
+    angular_momentum = np.matmul(inertia, omega)
+    inverse_inertia = np.linalg.inv(inertia)
+
+    omega_dot = inverse_inertia * (-np.cross(omega, angular_momentum))
+
+    return omega_dot, angular_momentum
+
+
 def euler_to_quaternions(phi, theta, psi):
     """ZYX Conversion from euler angles to quaternion vector"""
-    # https://en.wikipedia.org/wiki/Conversion_between_quaternions_and_Euler_angles
+    # Link: https://en.wikipedia.org/wiki/Conversion_between_quaternions_and_Euler_angles
 
     q0 = np.cos(phi / 2) * np.cos(theta / 2) * np.cos(psi / 2)
     q0 += np.sin(phi / 2) * np.sin(theta / 2) * np.sin(psi / 2)
@@ -41,6 +54,7 @@ if __name__ == "__main__":
     with open(json_path, "r") as file:
         json_data = json.load(file)
 
-    # Convert initial euler angle configuration into initial quaternion configuration
+    # Unpack json data and convert initial euler to quaternion
     q_0 = euler_to_quaternions(*json_data["initial_conditions"]["euler_0"])
-    print(q_0)
+    omega_0 = np.array(json_data["initial_conditions"]["omega_0"])
+    inertia_matrix = np.array(json_data["inertia_matrix"])
