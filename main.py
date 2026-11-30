@@ -100,7 +100,7 @@ class Quaternion:
         return cls(q0, q1, q2, q3)
 
 
-def torque_free_dynamics(omega, inertia):
+def attitude_dynamics(torque_vector, omega, inertia):
     """Computes angular momentum and angular acc vectors from inertia matrix and omega"""
     # Link: https://en.wikipedia.org/wiki/Euler%27s_equations_(rigid_body_dynamics)
 
@@ -108,9 +108,11 @@ def torque_free_dynamics(omega, inertia):
     angular_momentum = np.matmul(inertia, omega)
     inverse_inertia = np.linalg.inv(inertia)
 
-    omega_dot = np.matmul(inverse_inertia, -np.cross(omega, angular_momentum))
+    omega_dot = np.matmul(inverse_inertia, torque_vector) + np.matmul(
+        inverse_inertia, -np.cross(omega, angular_momentum)
+    )
 
-    return omega_dot, angular_momentum
+    return omega_dot
 
 
 def quaternion_dynamics(quaternion, omega):
@@ -163,27 +165,34 @@ if __name__ == "__main__":
     )
     omega = omega_0
     q = q_0
+    tau = [0, 0, 0]
     for i in time_steps:
-        omega_dot, angular_momentums = torque_free_dynamics(omega, inertia_matrix)
-        q_dot = quaternion_dynamics(q, omega)
+        # Calculate error quaternion and torque vector
+        q_err = q.inverse() * q_goal
 
-        # Euler explit method integration
+        # Enforce shortest path
+        if q_err.q0 < 0:
+            q_err = q_err * -1
+
+        u = q_err.return_vec()
+        tau = np.multiply(Kp, u) - np.multiply(Kp, omega)
+
+        # Step forward angular velocity vector
+        omega_dot = attitude_dynamics(tau, omega, inertia_matrix)
         omega = omega + omega_dot * simulation_step
-        q = q + q_dot * simulation_step
 
-        # Normalize quaternion
+        # Step forward quaternion dynamics using new omega and normalise
+        q_dot = quaternion_dynamics(q, omega)
+        q = q + q_dot * simulation_step
         q = q.normalise()
+
+        # Calculate new angular momentum
+        angular_momentums = np.matmul(inertia_matrix, omega)
 
         state_variable = np.concatenate(
             ([i + simulation_step], q.to_array(), omega, angular_momentums), axis=None
         )
         state_variables = np.append(state_variables, [state_variable], axis=0)
-
-        # Calculate error quaternion and torque vector
-        q_err = q_goal * q.inverse()
-        u = q_err.return_vec()
-        tau = Kp * u
-        print(tau)
 
     columns = [
         "time",
