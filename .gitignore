@@ -13,3 +13,4 @@ wheels/
 test.py
 *.json
 dev_log.md
+*.csv

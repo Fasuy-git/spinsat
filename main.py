@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 
 
 def torque_free_dynamics(omega, inertia):
@@ -20,7 +21,7 @@ def torque_free_dynamics(omega, inertia):
 
 def quaternion_dynamics(quaternion, omega):
     """Computes the quaternion derivavtive based on an inputted quaternion and ang vel vec"""
-    # Link:
+    # Link: https://www.bartslinger.com/flight-dynamics/equations-of-motion-with-quaternions
     p, q, r = omega
     OMEGA = np.array([[0, -p, -q, -r], [p, 0, r, -q], [q, -r, 0, p], [r, q, -p, 0]])
     q_dot = 1 / 2 * np.matmul(OMEGA, quaternion)
@@ -73,19 +74,39 @@ if __name__ == "__main__":
 
     time_steps = np.arange(0, simulation_time, simulation_step)
 
-    state_variables = np.array([np.concatenate((q_0, omega_0))])
+    h_0 = np.matmul(inertia_matrix, omega_0)
+    state_variables = np.array([np.concatenate(([0], q_0, omega_0, h_0), axis=None)])
     omega = omega_0
     q = q_0
     for i in time_steps:
-        omega_dot = torque_free_dynamics(omega, inertia_matrix)[0]
+        omega_dot, angular_momentums = torque_free_dynamics(omega, inertia_matrix)
         q_dot = quaternion_dynamics(q, omega)
 
         # Euler explit method integration
         omega = omega + simulation_step * omega_dot
         q = q + simulation_step * q_dot
 
-        state_variable = np.concatenate((q, omega))
+        # Normalize quaternion
+        q = q / np.linalg.norm(q)
 
+        state_variable = np.concatenate(
+            ([i + simulation_step], q, omega, angular_momentums), axis=None
+        )
         state_variables = np.append(state_variables, [state_variable], axis=0)
 
-    print(state_variables)
+    columns = [
+        "time",
+        "q0",
+        "q1",
+        "q2",
+        "q3",
+        "omega_x (p)",
+        "omega_y (q)",
+        "omega_z (r)",
+        "h_x",
+        "h_y",
+        "h_z",
+    ]
+    data = pd.DataFrame(state_variables, columns=columns)
+    data.to_csv("data.csv")
+    print("done")
