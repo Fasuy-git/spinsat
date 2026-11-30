@@ -179,7 +179,11 @@ if __name__ == "__main__":
         )
         state_variables = np.append(state_variables, [state_variable], axis=0)
 
-        # Calculate error quaternion
+        # Calculate error quaternion and torque vector
+        q_err = q_goal * q.inverse()
+        u = q_err.return_vec()
+        tau = Kp * u
+        print(tau)
 
     columns = [
         "time",
