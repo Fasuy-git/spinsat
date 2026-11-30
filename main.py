@@ -163,9 +163,12 @@ if __name__ == "__main__":
     state_variables = np.array(
         [np.concatenate(([0], q_0.to_array(), omega_0, h_0), axis=None)]
     )
+
     omega = omega_0
     q = q_0
     tau = [0, 0, 0]
+    z = [0, 0, 0]  # steady state error for integral control
+
     for i in time_steps:
         # Calculate error quaternion and torque vector
         q_err = q.inverse() * q_goal
@@ -175,7 +178,10 @@ if __name__ == "__main__":
             q_err = q_err * -1
 
         u = q_err.return_vec()
-        tau = np.multiply(Kp, u) - np.multiply(Kp, omega)
+
+        z = z + np.multiply(simulation_step, u)  # Integrate and add integral error
+
+        tau = np.multiply(Kp, u) + np.multiply(Ki, z) - np.multiply(Kd, omega)
 
         # Step forward angular velocity vector
         omega_dot = attitude_dynamics(tau, omega, inertia_matrix)
