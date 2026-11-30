@@ -13,9 +13,18 @@ def torque_free_dynamics(omega, inertia):
     angular_momentum = np.matmul(inertia, omega)
     inverse_inertia = np.linalg.inv(inertia)
 
-    omega_dot = inverse_inertia * (-np.cross(omega, angular_momentum))
+    omega_dot = np.matmul(inverse_inertia, -np.cross(omega, angular_momentum))
 
     return omega_dot, angular_momentum
+
+
+def quaternion_dynamics(quaternion, omega):
+    """Computes the quaternion derivavtive based on an inputted quaternion and ang vel vec"""
+    # Link:
+    p, q, r = omega
+    OMEGA = np.array([[0, -p, -q, -r], [p, 0, r, -q], [q, -r, 0, p], [r, q, -p, 0]])
+    q_dot = 1 / 2 * np.matmul(OMEGA, quaternion)
+    return q_dot
 
 
 def euler_to_quaternions(phi, theta, psi):
@@ -58,3 +67,25 @@ if __name__ == "__main__":
     q_0 = euler_to_quaternions(*json_data["initial_conditions"]["euler_0"])
     omega_0 = np.array(json_data["initial_conditions"]["omega_0"])
     inertia_matrix = np.array(json_data["inertia_matrix"])
+
+    simulation_time = json_data["sim_settings"]["time"]
+    simulation_step = json_data["sim_settings"]["step"]
+
+    time_steps = np.arange(0, simulation_time, simulation_step)
+
+    state_variables = np.array([np.concatenate((q_0, omega_0))])
+    omega = omega_0
+    q = q_0
+    for i in time_steps:
+        omega_dot = torque_free_dynamics(omega, inertia_matrix)[0]
+        q_dot = quaternion_dynamics(q, omega)
+
+        # Euler explit method integration
+        omega = omega + simulation_step * omega_dot
+        q = q + simulation_step * q_dot
+
+        state_variable = np.concatenate((q, omega))
+
+        state_variables = np.append(state_variables, [state_variable], axis=0)
+
+    print(state_variables)
