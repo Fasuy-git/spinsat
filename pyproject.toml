@@ -1,8 +1,7 @@
 [project]
 name = "spinsat"
 version = "0.1.0"
-description = "Add your description here"
-readme = "README.md"
+description = "Spacecraft attitude simulation"
 requires-python = ">=3.11"
 dependencies = [
     "argparse>=1.4.0",
@@ -10,3 +9,10 @@ dependencies = [
     "pandas>=3.1.1",
     "pathlib>=1.0.1",
 ]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/spinsat"]
