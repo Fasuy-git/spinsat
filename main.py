@@ -100,6 +100,52 @@ class Quaternion:
         return cls(q0, q1, q2, q3)
 
 
+@dataclass
+class SimulationData:
+    inertia_matrix: np.ndarray
+    quaternion_initial: "Quaternion"
+    omega_initial: np.ndarray
+    quaternion_goal: "Quaternion"
+    time: float
+    timestep: float
+    Kp: float
+    Ki: float
+    Kd: float
+
+    @classmethod
+    def from_json(cls, json_path):
+        """Creates a simulation data object from a json pathlib object"""
+
+        # Read the json data
+        with open(json_path, "r") as file:
+            json_data = json.load(file)
+
+        # Convert the euler angles into quaternions
+        quaternion_initial = Quaternion.euler_to_quaternion(*json_data["euler_initial"])
+        quaternion_goal = Quaternion.euler_to_quaternion(*json_data["euler_goal"])
+
+        # Unpack remaining data, change any lists into numpy arrays
+        inertia_matrix = np.array(json_data["inertia_matrix"])
+        omega_initial = np.array(json_data["omega_initial"])
+        simulation_time = json_data["simulation_time"]
+        simulation_timestep = json_data["simulation_timestep"]
+        Kp = json_data["Kp"]
+        Ki = json_data["Ki"]
+        Kd = json_data["Kd"]
+
+        return cls(
+            inertia_matrix,
+            quaternion_initial,
+            omega_initial,
+            quaternion_goal,
+            simulation_time,
+            simulation_timestep,
+            Kp,
+            Ki,
+            Kd,
+        )
+
+
 def attitude_dynamics(torque_vector, omega, inertia):
     """Computes angular momentum and angular acc vectors from inertia matrix and omega"""
     # Link: https://en.wikipedia.org/wiki/Euler%27s_equations_(rigid_body_dynamics)
@@ -141,37 +187,33 @@ if __name__ == "__main__":
     json_path = Path(args.json)
     working_dir = json_path.parent
 
-    # Read the json data and create honeycomb data class
-    with open(json_path, "r") as file:
-        json_data = json.load(file)
+    sim_data = SimulationData.from_json(json_path)
 
-    # Unpack json data and convert initial euler to quaternion
-    q_0 = Quaternion.euler_to_quaternion(*json_data["initial_conditions"]["euler_0"])
-    omega_0 = np.array(json_data["initial_conditions"]["omega_0"])
-    inertia_matrix = np.array(json_data["inertia_matrix"])
+    time_steps = np.arange(0, sim_data.time, sim_data.timestep)
 
-    simulation_time = json_data["sim_settings"]["time"]
-    simulation_step = json_data["sim_settings"]["step"]
-
-    q_goal = Quaternion.euler_to_quaternion(*json_data["goal_conditions"]["euler_f"])
-
-    Kp, Ki, Kd = json_data["PID_gains"].values()
-
-    time_steps = np.arange(0, simulation_time, simulation_step)
-
-    h_0 = np.matmul(inertia_matrix, omega_0)
-    state_variables = np.array(
-        [np.concatenate(([0], q_0.to_array(), omega_0, h_0), axis=None)]
-    )
-
-    omega = omega_0
-    q = q_0
-    tau = [0, 0, 0]
+    # Initalise values for the for loop
+    q = sim_data.quaternion_initial
+    omega = sim_data.omega_initial
+    tau = [0, 0, 0]  # torque vector
     z = [0, 0, 0]  # steady state error for integral control
+
+    state_variables = np.array(
+        [
+            np.concatenate(
+                (
+                    [0],
+                    sim_data.quaternion_initial.to_array(),
+                    sim_data.omega_initial,
+                    tau,
+                ),
+                axis=None,
+            )
+        ]
+    )
 
     for i in time_steps:
         # Calculate error quaternion and torque vector
-        q_err = q.inverse() * q_goal
+        q_err = q.inverse() * sim_data.quaternion_goal
 
         # Enforce shortest path
         if q_err.q0 < 0:
@@ -179,24 +221,25 @@ if __name__ == "__main__":
 
         u = q_err.return_vec()
 
-        z = z + np.multiply(simulation_step, u)  # Integrate and add integral error
+        z = z + np.multiply(sim_data.timestep, u)  # Integrate and add integral error
 
-        tau = np.multiply(Kp, u) + np.multiply(Ki, z) - np.multiply(Kd, omega)
+        tau = (
+            np.multiply(sim_data.Kp, u)
+            + np.multiply(sim_data.Ki, z)
+            - np.multiply(sim_data.Kd, omega)
+        )
 
         # Step forward angular velocity vector
-        omega_dot = attitude_dynamics(tau, omega, inertia_matrix)
-        omega = omega + omega_dot * simulation_step
+        omega_dot = attitude_dynamics(tau, omega, sim_data.inertia_matrix)
+        omega = omega + omega_dot * sim_data.timestep
 
         # Step forward quaternion dynamics using new omega and normalise
         q_dot = quaternion_dynamics(q, omega)
-        q = q + q_dot * simulation_step
+        q = q + q_dot * sim_data.timestep
         q = q.normalise()
 
-        # Calculate new angular momentum
-        angular_momentums = np.matmul(inertia_matrix, omega)
-
         state_variable = np.concatenate(
-            ([i + simulation_step], q.to_array(), omega, angular_momentums), axis=None
+            ([i + sim_data.timestep], q.to_array(), omega, tau), axis=None
         )
         state_variables = np.append(state_variables, [state_variable], axis=0)
 
