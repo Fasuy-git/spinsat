@@ -96,6 +96,7 @@ if __name__ == "__main__":
         zxshift=0.5,
         xyshift=0.5,
         yzshift=0.5,
+        c="grey5",
     )
 
     text = Text2D(font="Calco", c="white", bg="k", alpha=1, pos="top-right")
@@ -129,7 +130,16 @@ if __name__ == "__main__":
     )
     plot_3_title = Text2D("Torque Plot", font="Calco", c="white", bg="k", alpha=1)
 
-    plt.show(plot_0_title, at=0, azimuth=45, elevation=30, roll=0, zoom=1.5)
+    plt.show(
+        plot_0_title,
+        at=0,
+        azimuth=45,
+        elevation=30,
+        roll=0,
+        zoom=1.5,
+        # https://svs.gsfc.nasa.gov/4851/
+        bg=r"C:\dev\spinsat\assets\starmap_2020_4k_gal.hdr",
+    )
     plt.show(plot_1_title, at=1)
     plt.show(plot_2_title, at=2)
     plt.show(plot_3_title, at=3)
