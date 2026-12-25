@@ -8,8 +8,9 @@ from vedo.applications import AnimationPlayer
 
 from spinsat import Quaternion
 
-PADDING = 1  # As a percentage
 AR = 16 / 9
+LINES = 5
+PADDING = 1  # As a percentage
 
 
 CUSTOM_SHAPE = [
@@ -37,7 +38,7 @@ CUSTOM_SHAPE = [
 
 
 def axis_1_constructor(
-    y_max, y_min, x_span, lines=6, precision=2, padding=PADDING, ar=AR
+    y_max, y_min, x_span, lines=LINES, precision=2, padding=PADDING, ar=AR
 ):
     """Construct y axis labels and return parameters to allow for construction of axes object"""
 
@@ -58,6 +59,44 @@ def axis_1_constructor(
             label = "0"
         else:
             label = f"{Fraction(y, 2**n)} π"
+        value = y * real_step * y_scale
+        points.append((value, label))
+
+    y_axis_max, y_axis_min = (
+        points[-1][0] * (1 + padding / 100),
+        points[0][0] * (1 + padding / 100),
+    )
+
+    return (
+        list(points),
+        y_scale,
+        (y_axis_min, y_axis_max),
+        (-0.001, x_span * (1 + padding / 100)),
+    )
+
+
+def axis_2_constructor(
+    y_max, y_min, x_span, lines=LINES, precision=2, padding=PADDING, ar=AR
+):
+    """Construct y axis labels and return parameters to allow for construction of axes 2 object"""
+
+    y_span = y_max - y_min
+    y_scale = x_span / (ar * y_span)
+    ideal_step = y_span / (lines - 1)
+    n = round(np.log2(1 / ideal_step))
+    real_step = 1 / (2**n)
+
+    no_pos_labels = int(np.ceil(y_max / real_step))
+    no_neg_labels = int(np.floor(y_min / real_step))
+
+    y_labels_index = np.arange(no_neg_labels, no_pos_labels + 1)
+
+    points = []
+    for y in y_labels_index:
+        if y == 0:
+            label = "0"
+        else:
+            label = f"{y * real_step:g}"
         value = y * real_step * y_scale
         points.append((value, label))
 
@@ -97,6 +136,19 @@ def update_scene(i: int):
     omega_z_point.lc("black").lw(6)
     omega_z_point.name = "omega_z_point"
 
+    # Create and name elements for plot 2
+    tau_x_point = Circle([ts[i], tau_x[i] * y2_scale], r=0.3, c="red")
+    tau_x_point.lc("black").lw(6)
+    tau_x_point.name = "tau_x_point"
+
+    tau_y_point = Circle([ts[i], tau_y[i] * y2_scale], r=0.3, c="blue")
+    tau_y_point.lc("black").lw(6)
+    tau_y_point.name = "tau_y_point"
+
+    tau_z_point = Circle([ts[i], tau_z[i] * y2_scale], r=0.3, c="yellow")
+    tau_z_point.lc("black").lw(6)
+    tau_z_point.name = "tau_z_point"
+
     # Create and name elements for plot 3
     q0_point = Circle([ts[i], q0[i] * y3_scale], r=0.3, c="orange")
     q0_point.lc("black").lw(6)
@@ -117,11 +169,13 @@ def update_scene(i: int):
     # Remove old elements
     plt.at(0).remove("arrow_x", "arrow_y", "arrow_z")
     plt.at(1).remove("omega_x_point", "omega_y_point", "omega_z_point")
+    plt.at(2).remove("tau_x_point", "tau_y_point", "tau_z_point")
     plt.at(3).remove("q0_point", "q1_point", "q2_point", "q3_point")
 
     # Place new elements and render
     plt.at(0).add(arrow_x, arrow_y, arrow_z, text)
     plt.at(1).add(omega_x_point, omega_y_point, omega_z_point)
+    plt.at(2).add(tau_x_point, tau_y_point, tau_z_point)
     plt.at(3).add(q0_point, q1_point, q2_point, q3_point)
     plt.render()
 
@@ -153,6 +207,10 @@ if __name__ == "__main__":
     omega_x = data[1:, 6]  # Angular velocity x
     omega_y = data[1:, 7]  # Angular velocity y
     omega_z = data[1:, 8]  # Angular velocity z
+
+    tau_x = data[1:, 9]  # Torque in X
+    tau_y = data[1:, 10]  # Torque in Y
+    tau_z = data[1:, 11]  # Torque in Z
 
     # ==================== Set up code for plot 0 ====================
     plot_0_title = Text2D("Attitude Simulation", c="white", bg="k", alpha=1)
@@ -195,11 +253,11 @@ if __name__ == "__main__":
     # ==================== Set up code for plot 1 ====================
     plot_1_title = Text2D("Angular Velocity Plot", c="white", bg="k", alpha=1)
 
-    ylim_max = np.max([np.max(omega_x), np.max(omega_y), np.max(omega_z)])
-    ylim_min = np.min([np.min(omega_x), np.min(omega_y), np.min(omega_z)])
+    y1lim_max = np.max([np.max(omega_x), np.max(omega_y), np.max(omega_z)])
+    y1lim_min = np.min([np.min(omega_x), np.min(omega_y), np.min(omega_z)])
 
     y_labels_values, y1_scale, y_range, x_range = axis_1_constructor(
-        ylim_max, ylim_min, ts[-1]
+        y1lim_max, y1lim_min, ts[-1]
     )
 
     # Need to make y axis in terms of pi ?
@@ -248,6 +306,54 @@ if __name__ == "__main__":
 
     # ==================== Set up code for plot 2 ====================
     plot_2_title = Text2D("Torque Plot", c="white", bg="k", alpha=1)
+    y2lim_max = np.max([np.max(tau_x), np.max(tau_y), np.max(tau_z)])
+    y2lim_min = np.min([np.min(tau_x), np.min(tau_y), np.min(tau_z)])
+
+    y2_labels_values, y2_scale, y2_range, x2_range = axis_2_constructor(
+        y2lim_max, y2lim_min, ts[-1]
+    )
+
+    axes_2_opts = {
+        "xtitle": "Simulation Time (s)",
+        "ytitle": "Torque (Nm)",
+        "xtitle_position": 0.5,
+        "ytitle_position": 0.5,
+        "yrange": y2_range,
+        "xrange": x2_range,  # 1 percent padding
+        "xtitle_justify": "center-top",
+        "ytitle_justify": "center-bottom",
+        "xygrid_color": "black",
+        "grid_linewidth": 2,
+        "xygrid": True,
+        "text_scale": 1,
+        "xtitle_offset": 0.05,
+        "ytitle_offset": 0.06,
+        "y_values_and_labels": y2_labels_values,
+    }
+    tau_x_line = Line(list(zip(ts, tau_x * y2_scale)), lw=3, c="red")
+    tau_x_line.name = "tau_x"
+
+    tau_x_point = Circle([0, 0], r=0.3, c="red")
+    tau_x_point.lc("black").lw(6)
+    tau_x_point.name = "tau_x_point"
+
+    tau_y_line = Line(list(zip(ts, tau_y * y2_scale)), lw=3, c="blue")
+    tau_y_line.name = "tau_y"
+
+    tau_y_point = Circle([0, 0], r=0.3, c="blue")
+    tau_y_point.lc("black").lw(6)
+    tau_y_point.name = "tau_y_point"
+
+    tau_z_line = Line(list(zip(ts, tau_z * y2_scale)), lw=3, c="yellow")
+    tau_z_line.name = "tau_z"
+
+    tau_z_point = Circle([0, 0], r=0.3, c="yellow")
+    tau_z_point.lc("black").lw(6)
+    tau_z_point.name = "tau_z_point"
+
+    plot_2_legend = LegendBox(
+        [tau_x_line, tau_y_line, tau_z_line], markers="s", bg="k", alpha=1
+    )
 
     # ==================== Set up code for plot 3 ====================
     plot_3_title = Text2D("Quaternion Component Plot", c="white", bg="k", alpha=1)
@@ -357,8 +463,19 @@ if __name__ == "__main__":
 
     # ==================== Execution code for plot 2 ====================
     plt.show(
-        plot_2_title, at=2, axes=0
-    )  # need to set axes to 0 or it remembers from last plot
+        Line((0, 0), (ts[-1], 0), lw=3, c="black"),  # y = 0 line
+        tau_x_line,
+        tau_x_point,
+        tau_y_line,
+        tau_y_point,
+        tau_z_line,
+        tau_z_point,
+        plot_2_legend,
+        plot_2_title,
+        at=2,
+        zoom="tight",
+        axes=axes_2_opts,
+    )
 
     # ==================== Execution code for plot 3 ====================
     plt.show(
