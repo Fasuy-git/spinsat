@@ -37,64 +37,37 @@ CUSTOM_SHAPE = [
 ]
 
 
-def axis_1_constructor(
-    y_max, y_min, x_span, lines=LINES, precision=2, padding=PADDING, ar=AR
+def axis_constructor(
+    y_max: float,
+    y_min: float,
+    x_span: float,
+    step_in_pi: bool,
+    lines=LINES,
+    padding=PADDING,
+    ar=AR,
 ):
     """Construct y axis labels and return parameters to allow for construction of axes object"""
 
     y_span = y_max - y_min
     y_scale = x_span / (ar * y_span)
     ideal_step = y_span / (lines - 1)
-    n = round(np.log2(np.pi / ideal_step))
-    real_step = np.pi / (2**n)
 
-    no_pos_labels = int(np.ceil(y_max / real_step))
-    no_neg_labels = int(np.floor(y_min / real_step))
+    k = np.pi if step_in_pi else 1
 
+    n = round(np.log2(k / ideal_step))
+    real_step = k / (2**n)
+    no_pos_labels, no_neg_labels = (
+        int(np.ceil(y_max / real_step)),
+        int(np.floor(y_min / real_step)),
+    )
     y_labels_index = np.arange(no_neg_labels, no_pos_labels + 1)
 
     points = []
     for y in y_labels_index:
         if y == 0:
             label = "0"
-        else:
-            label = f"{Fraction(y, 2**n)} π"
-        value = y * real_step * y_scale
-        points.append((value, label))
-
-    y_axis_max, y_axis_min = (
-        points[-1][0] * (1 + padding / 100),
-        points[0][0] * (1 + padding / 100),
-    )
-
-    return (
-        list(points),
-        y_scale,
-        (y_axis_min, y_axis_max),
-        (-0.001, x_span * (1 + padding / 100)),
-    )
-
-
-def axis_2_constructor(
-    y_max, y_min, x_span, lines=LINES, precision=2, padding=PADDING, ar=AR
-):
-    """Construct y axis labels and return parameters to allow for construction of axes 2 object"""
-
-    y_span = y_max - y_min
-    y_scale = x_span / (ar * y_span)
-    ideal_step = y_span / (lines - 1)
-    n = round(np.log2(1 / ideal_step))
-    real_step = 1 / (2**n)
-
-    no_pos_labels = int(np.ceil(y_max / real_step))
-    no_neg_labels = int(np.floor(y_min / real_step))
-
-    y_labels_index = np.arange(no_neg_labels, no_pos_labels + 1)
-
-    points = []
-    for y in y_labels_index:
-        if y == 0:
-            label = "0"
+        elif step_in_pi:
+            label = f"{Fraction(int(y), 2**n)} π"
         else:
             label = f"{y * real_step:g}"
         value = y * real_step * y_scale
@@ -244,8 +217,8 @@ if __name__ == "__main__":
     y1lim_max = np.max([np.max(omega_x), np.max(omega_y), np.max(omega_z)])
     y1lim_min = np.min([np.min(omega_x), np.min(omega_y), np.min(omega_z)])
 
-    y_labels_values, y1_scale, y_range, x_range = axis_1_constructor(
-        y1lim_max, y1lim_min, ts[-1]
+    y_labels_values, y1_scale, y_range, x_range = axis_constructor(
+        y1lim_max, y1lim_min, ts[-1], True
     )
 
     # Need to make y axis in terms of pi ?
@@ -291,8 +264,8 @@ if __name__ == "__main__":
     y2lim_max = np.max([np.max(tau_x), np.max(tau_y), np.max(tau_z)])
     y2lim_min = np.min([np.min(tau_x), np.min(tau_y), np.min(tau_z)])
 
-    y2_labels_values, y2_scale, y2_range, x2_range = axis_2_constructor(
-        y2lim_max, y2lim_min, ts[-1]
+    y2_labels_values, y2_scale, y2_range, x2_range = axis_constructor(
+        y2lim_max, y2lim_min, ts[-1], False
     )
 
     axes_2_opts = {
