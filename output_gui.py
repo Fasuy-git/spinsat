@@ -1,8 +1,9 @@
 import argparse
+from fractions import Fraction
 from pathlib import Path
 
 import numpy as np
-from vedo import Arrow, Axes, Text2D
+from vedo import Arrow, Axes, Circle, LegendBox, Line, Text2D, settings
 from vedo.applications import AnimationPlayer
 
 from spinsat import Quaternion
@@ -31,7 +32,44 @@ CUSTOM_SHAPE = [
 ]
 
 
+def axis_constructor(y_max, y_min, x_span, lines=6, precision=2, padding=1, ar=4 / 3):
+    """Construct y axis labels and return parameters to allow for construction of axes object"""
+
+    y_span = y_max - y_min
+    y_scale = x_span / (ar * y_span)
+    ideal_step = y_span / (lines - 1)
+    n = round(np.log2(np.pi / ideal_step))
+    real_step = np.pi / (2**n)
+
+    no_pos_labels = int(np.ceil(y_max / real_step))
+    no_neg_labels = int(np.floor(y_min / real_step))
+
+    y_labels_index = np.arange(no_neg_labels, no_pos_labels + 1)
+
+    points = []
+    for y in y_labels_index:
+        if y == 0:
+            label = "0"
+        else:
+            label = f"{Fraction(y, 2**n)} π"
+        value = y * real_step * y_scale
+        points.append((value, label))
+
+    y_axis_max, y_axis_min = (
+        points[-1][0] * (1 + padding / 100),
+        points[0][0] * (1 + padding / 100),
+    )
+
+    return (
+        list(points),
+        y_scale,
+        (y_axis_min, y_axis_max),
+        (-0.001, x_span * (1 + padding / 100)),
+    )
+
+
 def update_scene(i: int):
+    # Create and name elements for plot 0
     arrow_x = Arrow((0, 0, 0), xyz_coords[i][0], c="red", res=50)
     arrow_y = Arrow((0, 0, 0), xyz_coords[i][1], c="blue", res=50)
     arrow_z = Arrow((0, 0, 0), xyz_coords[i][2], c="yellow", res=50)
@@ -39,14 +77,35 @@ def update_scene(i: int):
     arrow_y.name = "arrow_y"
     arrow_z.name = "arrow_z"
 
+    # Create and name elements for plot 1
+    omega_x_point = Circle([ts[i], omega_x[i] * y_scale], r=0.3, c="red")
+    omega_x_point.lc("black").lw(6)
+    omega_x_point.name = "omega_x_point"
+
+    omega_y_point = Circle([ts[i], omega_y[i] * y_scale], r=0.3, c="blue")
+    omega_y_point.lc("black").lw(6)
+    omega_y_point.name = "omega_y_point"
+
+    omega_z_point = Circle([ts[i], omega_z[i] * y_scale], r=0.3, c="yellow")
+    omega_z_point.lc("black").lw(6)
+    omega_z_point.name = "omega_z_point"
+
     text.text(f"Ellapsed Time = {ts[i]:.2f} s")
 
+    # Remove old elements
     plt.at(0).remove("arrow_x", "arrow_y", "arrow_z")
+    plt.at(1).remove("omega_x_point", "omega_y_point", "omega_z_point")
+
+    # Place new elements and render
     plt.at(0).add(arrow_x, arrow_y, arrow_z, text)
+    plt.at(1).add(omega_x_point, omega_y_point, omega_z_point)
     plt.render()
 
 
 if __name__ == "__main__":
+    # Set up custom vedo settings
+    settings.default_font = "Calco"
+
     # Define parser object and allow for inputting of json file
     parser = argparse.ArgumentParser(
         prog="SPINSAT Data Output Simulation",
@@ -59,17 +118,25 @@ if __name__ == "__main__":
     csv_path = Path(args.csv)
     data = np.genfromtxt(csv_path, delimiter=",", skip_header=0)
 
-    # Code to create array of x,y,z points for a given time
+    # Extract data from file
+    ts = data[1:, 1]  # Timesteps
 
+    q0 = data[1:, 2]  # Quaternion component 1
+    q1 = data[1:, 3]  # Quaternion component 2
+    q2 = data[1:, 4]  # Quaternion component 3
+    q3 = data[1:, 5]  # Quaternion component 4
+
+    omega_x = data[1:, 6]  # Angular velocity x
+    omega_y = data[1:, 7]  # Angular velocity y
+    omega_z = data[1:, 8]  # Angular velocity z
+
+    # ==================== Set up code for plot 0 ====================
+    plot_0_title = Text2D("Attitude Simulation", c="white", bg="k", alpha=1)
+
+    # Code to create array of x,y,z points for a given time
     pure_quaternion_x = Quaternion(0, 1, 0, 0)
     pure_quaternion_y = Quaternion(0, 0, 1, 0)
     pure_quaternion_z = Quaternion(0, 0, 0, 1)
-
-    ts = data[1:, 1]
-    q0 = data[1:, 2]
-    q1 = data[1:, 3]
-    q2 = data[1:, 4]
-    q3 = data[1:, 5]
 
     # Develop xyz coords from outputted quaternions
     quaternion_components = zip(q0, q1, q2, q3)
@@ -99,11 +166,74 @@ if __name__ == "__main__":
         c="grey5",
     )
 
-    text = Text2D(font="Calco", c="white", bg="k", alpha=1, pos="top-right")
+    text = Text2D(c="white", bg="k", alpha=1, pos="top-right")
 
+    # ==================== Set up code for plot 1 ====================
+    plot_1_title = Text2D("Angular Velocity Plot", c="white", bg="k", alpha=1)
+
+    ylim_max = np.max([np.max(omega_x), np.max(omega_y), np.max(omega_z)])
+    ylim_min = np.min([np.min(omega_x), np.min(omega_y), np.min(omega_z)])
+
+    y_labels_values, y_scale, y_range, x_range = axis_constructor(
+        ylim_max, ylim_min, ts[-1]
+    )
+
+    # Need to make y axis in terms of pi ?
+    axes_opts = {
+        "xtitle": "Simulation Time (s)",
+        "ytitle": "Angular Velocity (Rad/s)",
+        "xtitle_position": 0.5,
+        "ytitle_position": 0.5,
+        "yrange": y_range,
+        "xrange": x_range,
+        "xtitle_justify": "center-top",
+        "ytitle_justify": "center-bottom",
+        "xygrid_color": "black",
+        "grid_linewidth": 2,
+        "xygrid": True,
+        "text_scale": 1,
+        "xtitle_offset": 0.05,
+        "ytitle_offset": 0.06,
+        "y_values_and_labels": y_labels_values,
+    }
+
+    omega_x_line = Line(list(zip(ts, omega_x * y_scale)), lw=3, c="red")
+    omega_x_line.legend("Omega X")
+
+    omega_y_line = Line(list(zip(ts, omega_y * y_scale)), lw=3, c="blue")
+    omega_y_line.legend("Omega Y")
+
+    omega_z_line = Line(list(zip(ts, omega_z * y_scale)), lw=3, c="yellow")
+    omega_z_line.legend("Omega Z")
+
+    omega_x_point = Circle([0, 0], r=0.3, c="red")
+    omega_x_point.lc("black").lw(6)
+    omega_x_point.name = "omega_x_point"
+
+    omega_y_point = Circle([0, 0], r=0.3, c="blue")
+    omega_y_point.lc("black").lw(6)
+    omega_y_point.name = "omega_y_point"
+
+    omega_z_point = Circle([0, 0], r=0.3, c="yellow")
+    omega_z_point.lc("black").lw(6)
+    omega_z_point.name = "omega_z_point"
+
+    plot_1_legend = LegendBox(
+        [omega_x_line, omega_y_line, omega_z_line], markers="s", bg="k", alpha=1
+    )
+
+    # ==================== Set up code for plot 2 ====================
+    plot_2_title = Text2D("Quaternion Component Plot", c="white", bg="k", alpha=1)
+
+    # ==================== Set up code for plot 3 ====================
+    plot_3_title = Text2D("Torque Plot", c="white", bg="k", alpha=1)
+
+    # ==================== Set up code for plot 4 ====================
+
+    # ==================== Create Animation Player Object ====================
     plt = AnimationPlayer(
         update_scene,
-        irange=[0, len(xyz_coords)],
+        irange=[0, len(ts)],
         loop=True,
         size="f",
         shape=CUSTOM_SHAPE,
@@ -115,20 +245,11 @@ if __name__ == "__main__":
         title="SPINSAT",
         sharecam=False,
     )
+
+    # ==================== Execution code for plot 0 ====================
+
     plt.at(0).add([axs, text])
     plt.set_frame(0)
-
-    plot_0_title = Text2D(
-        "Attitude Simulation", font="Calco", c="white", bg="k", alpha=1
-    )
-    plot_1_title = Text2D(
-        "Quaternion Component Plot", font="Calco", c="white", bg="k", alpha=1
-    )
-
-    plot_2_title = Text2D(
-        "Angular Velocity Plot", font="Calco", c="white", bg="k", alpha=1
-    )
-    plot_3_title = Text2D("Torque Plot", font="Calco", c="white", bg="k", alpha=1)
 
     plt.show(
         plot_0_title,
@@ -139,8 +260,35 @@ if __name__ == "__main__":
         zoom=1.5,
         # https://svs.gsfc.nasa.gov/4851/
         bg=r"C:\dev\spinsat\assets\starmap_2020_4k_gal.hdr",
+        axes=5,
     )
-    plt.show(plot_1_title, at=1)
-    plt.show(plot_2_title, at=2)
-    plt.show(plot_3_title, at=3)
+
+    # ==================== Execution code for plot 1 ====================
+    plt.show(
+        plot_1_title,
+        Line((0, 0), (ts[-1], 0), lw=3, c="black"),  # y = 0 line
+        omega_x_point,
+        omega_y_point,
+        omega_z_point,
+        omega_x_line,
+        omega_y_line,
+        omega_z_line,
+        plot_1_legend,
+        at=1,
+        zoom="tight",
+        axes=axes_opts,
+    )
+
+    # ==================== Execution code for plot 2 ====================
+    plt.show(
+        plot_2_title, at=2, axes=0
+    )  # need to set axes to 0 or it remembers from last plot
+
+    # ==================== Execution code for plot 3 ====================
+    plt.show(
+        plot_3_title, at=3, axes=0
+    )  # need to set axes to 0 or it remembers from last plot
+
+    # ==================== Execution code for plot 4 ====================
+
     plt.interactive().close()
