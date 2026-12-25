@@ -8,6 +8,10 @@ from vedo.applications import AnimationPlayer
 
 from spinsat import Quaternion
 
+PADDING = 1  # As a percentage
+AR = 16 / 9
+
+
 CUSTOM_SHAPE = [
     {
         "bottomleft": (0.0, 0.0),
@@ -32,7 +36,9 @@ CUSTOM_SHAPE = [
 ]
 
 
-def axis_constructor(y_max, y_min, x_span, lines=6, precision=2, padding=1, ar=4 / 3):
+def axis_1_constructor(
+    y_max, y_min, x_span, lines=6, precision=2, padding=PADDING, ar=AR
+):
     """Construct y axis labels and return parameters to allow for construction of axes object"""
 
     y_span = y_max - y_min
@@ -76,29 +82,47 @@ def update_scene(i: int):
     arrow_x.name = "arrow_x"
     arrow_y.name = "arrow_y"
     arrow_z.name = "arrow_z"
+    text.text(f"Ellapsed Time = {ts[i]:.2f} s")
 
     # Create and name elements for plot 1
-    omega_x_point = Circle([ts[i], omega_x[i] * y_scale], r=0.3, c="red")
+    omega_x_point = Circle([ts[i], omega_x[i] * y1_scale], r=0.3, c="red")
     omega_x_point.lc("black").lw(6)
     omega_x_point.name = "omega_x_point"
 
-    omega_y_point = Circle([ts[i], omega_y[i] * y_scale], r=0.3, c="blue")
+    omega_y_point = Circle([ts[i], omega_y[i] * y1_scale], r=0.3, c="blue")
     omega_y_point.lc("black").lw(6)
     omega_y_point.name = "omega_y_point"
 
-    omega_z_point = Circle([ts[i], omega_z[i] * y_scale], r=0.3, c="yellow")
+    omega_z_point = Circle([ts[i], omega_z[i] * y1_scale], r=0.3, c="yellow")
     omega_z_point.lc("black").lw(6)
     omega_z_point.name = "omega_z_point"
 
-    text.text(f"Ellapsed Time = {ts[i]:.2f} s")
+    # Create and name elements for plot 3
+    q0_point = Circle([ts[i], q0[i] * y3_scale], r=0.3, c="orange")
+    q0_point.lc("black").lw(6)
+    q0_point.name = "q0_point"
+
+    q1_point = Circle([ts[i], q1[i] * y3_scale], r=0.3, c="red")
+    q1_point.lc("black").lw(6)
+    q1_point.name = "q1_point"
+
+    q2_point = Circle([ts[i], q2[i] * y3_scale], r=0.3, c="blue")
+    q2_point.lc("black").lw(6)
+    q2_point.name = "q2_point"
+
+    q3_point = Circle([ts[i], q3[i] * y3_scale], r=0.3, c="yellow")
+    q3_point.lc("black").lw(6)
+    q3_point.name = "q3_point"
 
     # Remove old elements
     plt.at(0).remove("arrow_x", "arrow_y", "arrow_z")
     plt.at(1).remove("omega_x_point", "omega_y_point", "omega_z_point")
+    plt.at(3).remove("q0_point", "q1_point", "q2_point", "q3_point")
 
     # Place new elements and render
     plt.at(0).add(arrow_x, arrow_y, arrow_z, text)
     plt.at(1).add(omega_x_point, omega_y_point, omega_z_point)
+    plt.at(3).add(q0_point, q1_point, q2_point, q3_point)
     plt.render()
 
 
@@ -174,12 +198,12 @@ if __name__ == "__main__":
     ylim_max = np.max([np.max(omega_x), np.max(omega_y), np.max(omega_z)])
     ylim_min = np.min([np.min(omega_x), np.min(omega_y), np.min(omega_z)])
 
-    y_labels_values, y_scale, y_range, x_range = axis_constructor(
+    y_labels_values, y1_scale, y_range, x_range = axis_1_constructor(
         ylim_max, ylim_min, ts[-1]
     )
 
     # Need to make y axis in terms of pi ?
-    axes_opts = {
+    axes_1_opts = {
         "xtitle": "Simulation Time (s)",
         "ytitle": "Angular Velocity (Rad/s)",
         "xtitle_position": 0.5,
@@ -197,13 +221,13 @@ if __name__ == "__main__":
         "y_values_and_labels": y_labels_values,
     }
 
-    omega_x_line = Line(list(zip(ts, omega_x * y_scale)), lw=3, c="red")
+    omega_x_line = Line(list(zip(ts, omega_x * y1_scale)), lw=3, c="red")
     omega_x_line.legend("Omega X")
 
-    omega_y_line = Line(list(zip(ts, omega_y * y_scale)), lw=3, c="blue")
+    omega_y_line = Line(list(zip(ts, omega_y * y1_scale)), lw=3, c="blue")
     omega_y_line.legend("Omega Y")
 
-    omega_z_line = Line(list(zip(ts, omega_z * y_scale)), lw=3, c="yellow")
+    omega_z_line = Line(list(zip(ts, omega_z * y1_scale)), lw=3, c="yellow")
     omega_z_line.legend("Omega Z")
 
     omega_x_point = Circle([0, 0], r=0.3, c="red")
@@ -223,10 +247,62 @@ if __name__ == "__main__":
     )
 
     # ==================== Set up code for plot 2 ====================
-    plot_2_title = Text2D("Quaternion Component Plot", c="white", bg="k", alpha=1)
+    plot_2_title = Text2D("Torque Plot", c="white", bg="k", alpha=1)
 
     # ==================== Set up code for plot 3 ====================
-    plot_3_title = Text2D("Torque Plot", c="white", bg="k", alpha=1)
+    plot_3_title = Text2D("Quaternion Component Plot", c="white", bg="k", alpha=1)
+
+    y3_scale = ts[-1] / (AR * 2)  # Scailing for y axis for plot 3 for a given AR
+
+    axes_3_opts = {
+        "xtitle": "Simulation Time (s)",
+        "ytitle": "Quaternion Components",
+        "xtitle_position": 0.5,
+        "ytitle_position": 0.5,
+        "yrange": (-1.1 * y3_scale, 1.1 * y3_scale),
+        "xrange": (-0.001, ts[-1] * (1 + PADDING / 100)),  # 1 percent padding
+        "xtitle_justify": "center-top",
+        "ytitle_justify": "center-bottom",
+        "xygrid_color": "black",
+        "grid_linewidth": 2,
+        "xygrid": True,
+        "text_scale": 1,
+        "xtitle_offset": 0.05,
+        "ytitle_offset": 0.06,
+        "y_values_and_labels": ((-1 * y3_scale, -1), (1 * y3_scale, 1)),
+    }
+
+    q0_line = Line(list(zip(ts, q0 * y3_scale)), lw=3, c="orange")
+    q0_line.name = "q0"
+
+    q0_point = Circle([0, 0], r=0.3, c="orange")
+    q0_point.lc("black").lw(6)
+    q0_point.name = "q0_point"
+
+    q1_line = Line(list(zip(ts, q1 * y3_scale)), lw=3, c="red")
+    q1_line.name = "q1"
+
+    q1_point = Circle([0, 0], r=0.3, c="red")
+    q1_point.lc("black").lw(6)
+    q1_point.name = "q1_point"
+
+    q2_line = Line(list(zip(ts, q2 * y3_scale)), lw=3, c="blue")
+    q2_line.name = "q1"
+
+    q2_point = Circle([0, 0], r=0.3, c="blue")
+    q2_point.lc("black").lw(6)
+    q2_point.name = "q2_point"
+
+    q3_line = Line(list(zip(ts, q3 * y3_scale)), lw=3, c="yellow")
+    q3_line.name = "q3"
+
+    q3_point = Circle([0, 0], r=0.3, c="yellow")
+    q3_point.lc("black").lw(6)
+    q3_point.name = "q3_point"
+
+    plot_3_legend = LegendBox(
+        [q0_line, q1_line, q2_line, q3_line], markers="s", bg="k", alpha=1
+    )
 
     # ==================== Set up code for plot 4 ====================
 
@@ -276,7 +352,7 @@ if __name__ == "__main__":
         plot_1_legend,
         at=1,
         zoom="tight",
-        axes=axes_opts,
+        axes=axes_1_opts,
     )
 
     # ==================== Execution code for plot 2 ====================
@@ -286,8 +362,21 @@ if __name__ == "__main__":
 
     # ==================== Execution code for plot 3 ====================
     plt.show(
-        plot_3_title, at=3, axes=0
-    )  # need to set axes to 0 or it remembers from last plot
+        Line((0, 0), (ts[-1], 0), lw=3, c="black"),  # y = 0 line
+        q0_line,
+        q0_point,
+        q1_line,
+        q1_point,
+        q2_line,
+        q2_point,
+        q3_line,
+        q3_point,
+        plot_3_legend,
+        plot_3_title,
+        at=3,
+        zoom="tight",
+        axes=axes_3_opts,
+    )
 
     # ==================== Execution code for plot 4 ====================
 
