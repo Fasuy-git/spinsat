@@ -124,60 +124,48 @@ def update_scene(i: int):
     text.text(f"Ellapsed Time = {ts[i]:.2f} s")
 
     # Create and name elements for plot 1
-    omega_x_point = Circle([ts[i], omega_x[i] * y1_scale], r=0.3, c="red")
-    omega_x_point.lc("black").lw(6)
-    omega_x_point.name = "omega_x_point"
-
-    omega_y_point = Circle([ts[i], omega_y[i] * y1_scale], r=0.3, c="blue")
-    omega_y_point.lc("black").lw(6)
-    omega_y_point.name = "omega_y_point"
-
-    omega_z_point = Circle([ts[i], omega_z[i] * y1_scale], r=0.3, c="yellow")
-    omega_z_point.lc("black").lw(6)
-    omega_z_point.name = "omega_z_point"
+    omega_x_point, omega_y_point, omega_z_point = (
+        outlined_circ([ts[i], omega_x[i] * y1_scale], "red", "omega_x_point"),
+        outlined_circ([ts[i], omega_y[i] * y1_scale], "blue", "omega_y_point"),
+        outlined_circ([ts[i], omega_z[i] * y1_scale], "yellow", "omega_z_point"),
+    )
 
     # Create and name elements for plot 2
-    tau_x_point = Circle([ts[i], tau_x[i] * y2_scale], r=0.3, c="red")
-    tau_x_point.lc("black").lw(6)
-    tau_x_point.name = "tau_x_point"
-
-    tau_y_point = Circle([ts[i], tau_y[i] * y2_scale], r=0.3, c="blue")
-    tau_y_point.lc("black").lw(6)
-    tau_y_point.name = "tau_y_point"
-
-    tau_z_point = Circle([ts[i], tau_z[i] * y2_scale], r=0.3, c="yellow")
-    tau_z_point.lc("black").lw(6)
-    tau_z_point.name = "tau_z_point"
+    tau_x_point, tau_y_point, tau_z_point = (
+        outlined_circ([ts[i], tau_x[i] * y2_scale], "red", "tau_x_point"),
+        outlined_circ([ts[i], tau_y[i] * y2_scale], "blue", "tau_y_point"),
+        outlined_circ([ts[i], tau_z[i] * y2_scale], "yellow", "tau_z_point"),
+    )
 
     # Create and name elements for plot 3
-    q0_point = Circle([ts[i], q0[i] * y3_scale], r=0.3, c="orange")
-    q0_point.lc("black").lw(6)
-    q0_point.name = "q0_point"
+    q0_point, q1_point, q2_point, q3_point = (
+        outlined_circ([ts[i], q0[i] * y3_scale], "orange", "q0_point"),
+        outlined_circ([ts[i], q1[i] * y3_scale], "red", "q1_point"),
+        outlined_circ([ts[i], q2[i] * y3_scale], "blue", "q2_point"),
+        outlined_circ([ts[i], q3[i] * y3_scale], "yellow", "q3_point"),
+    )
 
-    q1_point = Circle([ts[i], q1[i] * y3_scale], r=0.3, c="red")
-    q1_point.lc("black").lw(6)
-    q1_point.name = "q1_point"
-
-    q2_point = Circle([ts[i], q2[i] * y3_scale], r=0.3, c="blue")
-    q2_point.lc("black").lw(6)
-    q2_point.name = "q2_point"
-
-    q3_point = Circle([ts[i], q3[i] * y3_scale], r=0.3, c="yellow")
-    q3_point.lc("black").lw(6)
-    q3_point.name = "q3_point"
-
-    # Remove old elements
-    plt.at(0).remove("arrow_x", "arrow_y", "arrow_z")
-    plt.at(1).remove("omega_x_point", "omega_y_point", "omega_z_point")
-    plt.at(2).remove("tau_x_point", "tau_y_point", "tau_z_point")
-    plt.at(3).remove("q0_point", "q1_point", "q2_point", "q3_point")
-
-    # Place new elements and render
-    plt.at(0).add(arrow_x, arrow_y, arrow_z, text)
-    plt.at(1).add(omega_x_point, omega_y_point, omega_z_point)
-    plt.at(2).add(tau_x_point, tau_y_point, tau_z_point)
-    plt.at(3).add(q0_point, q1_point, q2_point, q3_point)
+    # Remove old elements and add new ones and render
+    plt.at(0).remove("arrow_x", "arrow_y", "arrow_z").add(
+        arrow_x, arrow_y, arrow_z, text
+    )
+    plt.at(1).remove("omega_x_point", "omega_y_point", "omega_z_point").add(
+        omega_x_point, omega_y_point, omega_z_point
+    )
+    plt.at(2).remove("tau_x_point", "tau_y_point", "tau_z_point").add(
+        tau_x_point, tau_y_point, tau_z_point
+    )
+    plt.at(3).remove("q0_point", "q1_point", "q2_point", "q3_point").add(
+        q0_point, q1_point, q2_point, q3_point
+    )
     plt.render()
+
+
+def outlined_circ(point, colour, name, rad=0.3, line_width=6):
+    circle = Circle(point, r=rad, c=colour)
+    circle.lc("black").lw(line_width)
+    circle.name = name
+    return circle
 
 
 if __name__ == "__main__":
@@ -288,17 +276,11 @@ if __name__ == "__main__":
     omega_z_line = Line(list(zip(ts, omega_z * y1_scale)), lw=3, c="yellow")
     omega_z_line.legend("Omega Z")
 
-    omega_x_point = Circle([0, 0], r=0.3, c="red")
-    omega_x_point.lc("black").lw(6)
-    omega_x_point.name = "omega_x_point"
-
-    omega_y_point = Circle([0, 0], r=0.3, c="blue")
-    omega_y_point.lc("black").lw(6)
-    omega_y_point.name = "omega_y_point"
-
-    omega_z_point = Circle([0, 0], r=0.3, c="yellow")
-    omega_z_point.lc("black").lw(6)
-    omega_z_point.name = "omega_z_point"
+    omega_x_point, omega_y_point, omega_z_point = (
+        outlined_circ([0, 0], "red", "omega_x_point"),
+        outlined_circ([0, 0], "blue", "omega_y_point"),
+        outlined_circ([0, 0], "yellow", "omega_z_point"),
+    )
 
     plot_1_legend = LegendBox(
         [omega_x_line, omega_y_line, omega_z_line], markers="s", bg="k", alpha=1
@@ -351,6 +333,12 @@ if __name__ == "__main__":
     tau_z_point.lc("black").lw(6)
     tau_z_point.name = "tau_z_point"
 
+    tau_x_point, tau_y_point, tau_z_point = (
+        outlined_circ([0, 0], "red", "tau_x_point"),
+        outlined_circ([0, 0], "blue", "tau_y_point"),
+        outlined_circ([0, 0], "yellow", "tau_z_point"),
+    )
+
     plot_2_legend = LegendBox(
         [tau_x_line, tau_y_line, tau_z_line], markers="s", bg="k", alpha=1
     )
@@ -381,30 +369,21 @@ if __name__ == "__main__":
     q0_line = Line(list(zip(ts, q0 * y3_scale)), lw=3, c="orange")
     q0_line.name = "q0"
 
-    q0_point = Circle([0, 0], r=0.3, c="orange")
-    q0_point.lc("black").lw(6)
-    q0_point.name = "q0_point"
-
     q1_line = Line(list(zip(ts, q1 * y3_scale)), lw=3, c="red")
     q1_line.name = "q1"
-
-    q1_point = Circle([0, 0], r=0.3, c="red")
-    q1_point.lc("black").lw(6)
-    q1_point.name = "q1_point"
 
     q2_line = Line(list(zip(ts, q2 * y3_scale)), lw=3, c="blue")
     q2_line.name = "q1"
 
-    q2_point = Circle([0, 0], r=0.3, c="blue")
-    q2_point.lc("black").lw(6)
-    q2_point.name = "q2_point"
-
     q3_line = Line(list(zip(ts, q3 * y3_scale)), lw=3, c="yellow")
     q3_line.name = "q3"
 
-    q3_point = Circle([0, 0], r=0.3, c="yellow")
-    q3_point.lc("black").lw(6)
-    q3_point.name = "q3_point"
+    q0_point, q1_point, q2_point, q3_point = (
+        outlined_circ([0, 0], "orange", "q0_point"),
+        outlined_circ([0, 0], "red", "q1_point"),
+        outlined_circ([0, 0], "blue", "q2_point"),
+        outlined_circ([0, 0], "yellow", "q3_point"),
+    )
 
     plot_3_legend = LegendBox(
         [q0_line, q1_line, q2_line, q3_line], markers="s", bg="k", alpha=1
