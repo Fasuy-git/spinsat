@@ -42,7 +42,10 @@ def axis_constructor(
     y_min: float,
     x_span: float,
     step_in_pi: bool,
+    x_title: str,
+    y_title: str,
     lines=LINES,
+    precision=2,
     padding=PADDING,
     ar=AR,
 ):
@@ -73,17 +76,31 @@ def axis_constructor(
         value = y * real_step * y_scale
         points.append((value, label))
 
-    y_axis_max, y_axis_min = (
-        points[-1][0] * (1 + padding / 100),
+    y_range = (
         points[0][0] * (1 + padding / 100),
+        points[-1][0] * (1 + padding / 100),
     )
+    x_range = (-0.001, x_span * (1 + padding / 100))
 
-    return (
-        list(points),
-        y_scale,
-        (y_axis_min, y_axis_max),
-        (-0.001, x_span * (1 + padding / 100)),
-    )
+    axes_opts = {
+        "xtitle": x_title,
+        "ytitle": y_title,
+        "xtitle_position": 0.5,
+        "ytitle_position": 0.5,
+        "yrange": y_range,
+        "xrange": x_range,
+        "xtitle_justify": "center-top",
+        "ytitle_justify": "center-bottom",
+        "xygrid_color": "black",
+        "grid_linewidth": 2,
+        "xygrid": True,
+        "text_scale": 1,
+        "xtitle_offset": 0.05,
+        "ytitle_offset": 0.06,
+        "y_values_and_labels": list(points),
+    }
+
+    return (y_scale, axes_opts)
 
 
 def update_scene(i: int):
@@ -217,28 +234,14 @@ if __name__ == "__main__":
     y1lim_max = np.max([np.max(omega_x), np.max(omega_y), np.max(omega_z)])
     y1lim_min = np.min([np.min(omega_x), np.min(omega_y), np.min(omega_z)])
 
-    y_labels_values, y1_scale, y_range, x_range = axis_constructor(
-        y1lim_max, y1lim_min, ts[-1], True
+    y1_scale, axes_1_opts = axis_constructor(
+        y1lim_max,
+        y1lim_min,
+        ts[-1],
+        True,
+        "Simulation Time (s)",
+        "Angular Velocity (Rad/s)",
     )
-
-    # Need to make y axis in terms of pi ?
-    axes_1_opts = {
-        "xtitle": "Simulation Time (s)",
-        "ytitle": "Angular Velocity (Rad/s)",
-        "xtitle_position": 0.5,
-        "ytitle_position": 0.5,
-        "yrange": y_range,
-        "xrange": x_range,
-        "xtitle_justify": "center-top",
-        "ytitle_justify": "center-bottom",
-        "xygrid_color": "black",
-        "grid_linewidth": 2,
-        "xygrid": True,
-        "text_scale": 1,
-        "xtitle_offset": 0.05,
-        "ytitle_offset": 0.06,
-        "y_values_and_labels": y_labels_values,
-    }
 
     omega_x_line = Line(list(zip(ts, omega_x * y1_scale)), lw=3, c="red")
     omega_x_line.legend("Omega X")
@@ -264,47 +267,23 @@ if __name__ == "__main__":
     y2lim_max = np.max([np.max(tau_x), np.max(tau_y), np.max(tau_z)])
     y2lim_min = np.min([np.min(tau_x), np.min(tau_y), np.min(tau_z)])
 
-    y2_labels_values, y2_scale, y2_range, x2_range = axis_constructor(
-        y2lim_max, y2lim_min, ts[-1], False
+    y2_scale, axes_2_opts = axis_constructor(
+        y2lim_max,
+        y2lim_min,
+        ts[-1],
+        False,
+        "Simulation Time (s)",
+        "Torque (Nm)",
     )
 
-    axes_2_opts = {
-        "xtitle": "Simulation Time (s)",
-        "ytitle": "Torque (Nm)",
-        "xtitle_position": 0.5,
-        "ytitle_position": 0.5,
-        "yrange": y2_range,
-        "xrange": x2_range,  # 1 percent padding
-        "xtitle_justify": "center-top",
-        "ytitle_justify": "center-bottom",
-        "xygrid_color": "black",
-        "grid_linewidth": 2,
-        "xygrid": True,
-        "text_scale": 1,
-        "xtitle_offset": 0.05,
-        "ytitle_offset": 0.06,
-        "y_values_and_labels": y2_labels_values,
-    }
     tau_x_line = Line(list(zip(ts, tau_x * y2_scale)), lw=3, c="red")
     tau_x_line.name = "tau_x"
-
-    tau_x_point = Circle([0, 0], r=0.3, c="red")
-    tau_x_point.lc("black").lw(6)
-    tau_x_point.name = "tau_x_point"
 
     tau_y_line = Line(list(zip(ts, tau_y * y2_scale)), lw=3, c="blue")
     tau_y_line.name = "tau_y"
 
-    tau_y_point = Circle([0, 0], r=0.3, c="blue")
-    tau_y_point.lc("black").lw(6)
-    tau_y_point.name = "tau_y_point"
-
     tau_z_line = Line(list(zip(ts, tau_z * y2_scale)), lw=3, c="yellow")
     tau_z_line.name = "tau_z"
-
-    tau_z_point = Circle([0, 0], r=0.3, c="yellow")
-    tau_z_point.lc("black").lw(6)
-    tau_z_point.name = "tau_z_point"
 
     tau_x_point, tau_y_point, tau_z_point = (
         outlined_circ([0, 0], "red", "tau_x_point"),
@@ -319,25 +298,9 @@ if __name__ == "__main__":
     # ==================== Set up code for plot 3 ====================
     plot_3_title = Text2D("Quaternion Component Plot", c="white", bg="k", alpha=1)
 
-    y3_scale = ts[-1] / (AR * 2)  # Scailing for y axis for plot 3 for a given AR
-
-    axes_3_opts = {
-        "xtitle": "Simulation Time (s)",
-        "ytitle": "Quaternion Components",
-        "xtitle_position": 0.5,
-        "ytitle_position": 0.5,
-        "yrange": (-1.1 * y3_scale, 1.1 * y3_scale),
-        "xrange": (-0.001, ts[-1] * (1 + PADDING / 100)),  # 1 percent padding
-        "xtitle_justify": "center-top",
-        "ytitle_justify": "center-bottom",
-        "xygrid_color": "black",
-        "grid_linewidth": 2,
-        "xygrid": True,
-        "text_scale": 1,
-        "xtitle_offset": 0.05,
-        "ytitle_offset": 0.06,
-        "y_values_and_labels": ((-1 * y3_scale, -1), (1 * y3_scale, 1)),
-    }
+    y3_scale, axes_3_opts = axis_constructor(
+        1, -1, ts[-1], False, "Simulation Time (s)", "Quaternion Components", lines=4
+    )
 
     q0_line = Line(list(zip(ts, q0 * y3_scale)), lw=3, c="orange")
     q0_line.name = "q0"
