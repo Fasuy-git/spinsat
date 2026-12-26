@@ -17,6 +17,7 @@ class SimulationData:
     Kp: float
     Ki: float
     Kd: float
+    reaction_wheel_tau_max: float
 
     @classmethod
     def from_json(cls, json_path):
@@ -33,11 +34,12 @@ class SimulationData:
         # Unpack remaining data, change any lists into numpy arrays
         inertia_matrix = np.array(json_data["inertia_matrix"])
         omega_initial = np.array(json_data["omega_initial"])
-        simulation_time = json_data["simulation_time"]
-        simulation_timestep = json_data["simulation_timestep"]
-        Kp = json_data["Kp"]
-        Ki = json_data["Ki"]
-        Kd = json_data["Kd"]
+        simulation_time = json_data["simulation_parameters"]["time"]
+        simulation_timestep = json_data["simulation_parameters"]["timestep"]
+        Kp = json_data["control_parameters"]["Kp"]
+        Ki = json_data["control_parameters"]["Ki"]
+        Kd = json_data["control_parameters"]["Kd"]
+        reaction_wheel_tau_max = json_data["reaction_wheel"]["max_torque"]
 
         return cls(
             inertia_matrix,
@@ -49,6 +51,7 @@ class SimulationData:
             Kp,
             Ki,
             Kd,
+            reaction_wheel_tau_max,
         )
 
 
@@ -64,6 +67,7 @@ class AttitudeSimulation:
         omega_0 = self.sim_data.omega_initial
         tau_0 = [0, 0, 0]
         z_0 = [0, 0, 0]
+        tau_max = self.sim_data.reaction_wheel_tau_max
 
         # Save initial state variable
         self.data_history = np.array(
@@ -80,7 +84,7 @@ class AttitudeSimulation:
         # Iterate through simulation time
         for t in self.simulation_time:
             # Calculate next state
-            q, omega, z, tau = self.next_step(q, omega, z)
+            q, omega, z, tau = self.next_step(q, omega, z, tau_max)
 
             # Store results
             state_variable = np.concatenate(
@@ -91,12 +95,16 @@ class AttitudeSimulation:
 
         return self.data_history
 
-    def next_step(self, q: "Quaternion", omega: np.ndarray, z: np.ndarray):
+    def next_step(
+        self, q: "Quaternion", omega: np.ndarray, z: np.ndarray, tau_max: float
+    ):
 
         dt = self.sim_data.timestep
 
         # Calculate torque vector from PID method
         tau_next, z_next = self.pid_controller(q, omega, z)
+        # Limit the demanded torque to what the reaction wheels can actually provided
+        tau_next = np.clip(tau_next, -tau_max, tau_max)
 
         # Step forward angular velocity vector
         omega_dot = self.attitude_dynamics(
