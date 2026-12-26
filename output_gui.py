@@ -121,24 +121,26 @@ def update_scene(i: int):
 
     # Create and name elements for plot 1
     omega_x_point, omega_y_point, omega_z_point = (
-        outlined_circ([ts[i], omega_x[i] * y1_scale], "red", "omega_x_point"),
-        outlined_circ([ts[i], omega_y[i] * y1_scale], "blue", "omega_y_point"),
-        outlined_circ([ts[i], omega_z[i] * y1_scale], "yellow", "omega_z_point"),
+        outlined_circ([ts[i], omega_x[i] * y1_scale], "red", "omega_x_point", ts[-1]),
+        outlined_circ([ts[i], omega_y[i] * y1_scale], "blue", "omega_y_point", ts[-1]),
+        outlined_circ(
+            [ts[i], omega_z[i] * y1_scale], "yellow", "omega_z_point", ts[-1]
+        ),
     )
 
     # Create and name elements for plot 2
     tau_x_point, tau_y_point, tau_z_point = (
-        outlined_circ([ts[i], tau_x[i] * y2_scale], "red", "tau_x_point"),
-        outlined_circ([ts[i], tau_y[i] * y2_scale], "blue", "tau_y_point"),
-        outlined_circ([ts[i], tau_z[i] * y2_scale], "yellow", "tau_z_point"),
+        outlined_circ([ts[i], tau_x[i] * y2_scale], "red", "tau_x_point", ts[-1]),
+        outlined_circ([ts[i], tau_y[i] * y2_scale], "blue", "tau_y_point", ts[-1]),
+        outlined_circ([ts[i], tau_z[i] * y2_scale], "yellow", "tau_z_point", ts[-1]),
     )
 
     # Create and name elements for plot 3
     q0_point, q1_point, q2_point, q3_point = (
-        outlined_circ([ts[i], q0[i] * y3_scale], "orange", "q0_point"),
-        outlined_circ([ts[i], q1[i] * y3_scale], "red", "q1_point"),
-        outlined_circ([ts[i], q2[i] * y3_scale], "blue", "q2_point"),
-        outlined_circ([ts[i], q3[i] * y3_scale], "yellow", "q3_point"),
+        outlined_circ([ts[i], q0[i] * y3_scale], "orange", "q0_point", ts[-1]),
+        outlined_circ([ts[i], q1[i] * y3_scale], "red", "q1_point", ts[-1]),
+        outlined_circ([ts[i], q2[i] * y3_scale], "blue", "q2_point", ts[-1]),
+        outlined_circ([ts[i], q3[i] * y3_scale], "yellow", "q3_point", ts[-1]),
     )
 
     # Remove old elements and add new ones and render
@@ -157,7 +159,8 @@ def update_scene(i: int):
     plt.render()
 
 
-def outlined_circ(point, colour, name, rad=0.3, line_width=6):
+def outlined_circ(point, colour, name, x_span, line_width=6):
+    rad = x_span * 0.015
     circle = Circle(point, r=rad, c=colour)
     circle.lc("black").lw(line_width)
     circle.name = name
@@ -283,9 +286,9 @@ if __name__ == "__main__":
     omega_z_line.legend("Omega Z")
 
     omega_x_point, omega_y_point, omega_z_point = (
-        outlined_circ([0, 0], "red", "omega_x_point"),
-        outlined_circ([0, 0], "blue", "omega_y_point"),
-        outlined_circ([0, 0], "yellow", "omega_z_point"),
+        outlined_circ([0, 0], "red", "omega_x_point", ts[-1]),
+        outlined_circ([0, 0], "blue", "omega_y_point", ts[-1]),
+        outlined_circ([0, 0], "yellow", "omega_z_point", ts[-1]),
     )
 
     plot_1_legend = LegendBox(
@@ -316,9 +319,9 @@ if __name__ == "__main__":
     tau_z_line.name = "tau_z"
 
     tau_x_point, tau_y_point, tau_z_point = (
-        outlined_circ([0, 0], "red", "tau_x_point"),
-        outlined_circ([0, 0], "blue", "tau_y_point"),
-        outlined_circ([0, 0], "yellow", "tau_z_point"),
+        outlined_circ([0, 0], "red", "tau_x_point", ts[-1]),
+        outlined_circ([0, 0], "blue", "tau_y_point", ts[-1]),
+        outlined_circ([0, 0], "yellow", "tau_z_point", ts[-1]),
     )
 
     plot_2_legend = LegendBox(
@@ -345,10 +348,10 @@ if __name__ == "__main__":
     q3_line.name = "q3"
 
     q0_point, q1_point, q2_point, q3_point = (
-        outlined_circ([0, 0], "orange", "q0_point"),
-        outlined_circ([0, 0], "red", "q1_point"),
-        outlined_circ([0, 0], "blue", "q2_point"),
-        outlined_circ([0, 0], "yellow", "q3_point"),
+        outlined_circ([0, 0], "orange", "q0_point", ts[-1]),
+        outlined_circ([0, 0], "red", "q1_point", ts[-1]),
+        outlined_circ([0, 0], "blue", "q2_point", ts[-1]),
+        outlined_circ([0, 0], "yellow", "q3_point", ts[-1]),
     )
 
     plot_3_legend = LegendBox(
