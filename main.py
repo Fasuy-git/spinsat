@@ -8,8 +8,8 @@ from spinsat import AttitudeSimulation, SimulationData
 if __name__ == "__main__":
     # Define parser object and allow for inputting of json file
     parser = argparse.ArgumentParser(
-        prog="HSP Automation",
-        description="Perform automated analysis of Honeycomb Sandwich Panels (HSPs)",
+        prog="SPINSAT Attitude Simulation",
+        description="A simulator encompassing many separate non-linear rotational effects and outputting these in a digestible way for the user.",
     )
     parser.add_argument("--json", help="Path to input json file")
     args = parser.parse_args()

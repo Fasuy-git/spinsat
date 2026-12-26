@@ -94,3 +94,25 @@ class Quaternion:
         q3 -= np.sin(phi / 2) * np.sin(theta / 2) * np.cos(psi / 2)
 
         return cls(q0, q1, q2, q3)
+
+    def quaternion_rot_mat(self):
+        """Quaternion Rotation matrix R such that R @ v = q v q*"""
+        return np.array(
+            [
+                [
+                    1 - 2 * (self.q2**2 + self.q3**2),
+                    2 * (self.q1 * self.q2 - self.q0 * self.q3),
+                    2 * (self.q1 * self.q3 + self.q0 * self.q2),
+                ],
+                [
+                    2 * (self.q1 * self.q2 + self.q0 * self.q3),
+                    1 - 2 * (self.q1**2 + self.q3**2),
+                    2 * (self.q2 * self.q3 - self.q0 * self.q1),
+                ],
+                [
+                    2 * (self.q1 * self.q3 - self.q0 * self.q2),
+                    2 * (self.q2 * self.q3 + self.q0 * self.q1),
+                    1 - 2 * (self.q1**2 + self.q2**2),
+                ],
+            ]
+        )
