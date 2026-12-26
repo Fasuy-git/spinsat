@@ -3,7 +3,7 @@ from fractions import Fraction
 from pathlib import Path
 
 import numpy as np
-from vedo import Arrow, Axes, Circle, LegendBox, Line, Text2D, settings
+from vedo import Arrow, Axes, Circle, LegendBox, Line, Text2D, load_obj, settings
 from vedo.applications import AnimationPlayer
 
 from spinsat import Quaternion
@@ -105,13 +105,19 @@ def axis_constructor(
 
 def update_scene(i: int):
     # Create and name elements for plot 0
-    arrow_x = Arrow((0, 0, 0), xyz_coords[i][0], c="red", res=50)
-    arrow_y = Arrow((0, 0, 0), xyz_coords[i][1], c="blue", res=50)
-    arrow_z = Arrow((0, 0, 0), xyz_coords[i][2], c="yellow", res=50)
+    # Rotate arrows
+    arrow_x = Arrow((0, 0, 0), xyz_coords[i][0], c="red", res=50, alpha=0.5)
+    arrow_y = Arrow((0, 0, 0), xyz_coords[i][1], c="blue", res=50, alpha=0.5)
+    arrow_z = Arrow((0, 0, 0), xyz_coords[i][2], c="yellow", res=50, alpha=0.5)
     arrow_x.name = "arrow_x"
     arrow_y.name = "arrow_y"
     arrow_z.name = "arrow_z"
     text.text(f"Ellapsed Time = {ts[i]:.2f} s")
+
+    # Rotate sat
+    rotation_matrix = Quaternion(q0[i], q1[i], q2[i], q3[i]).quaternion_rot_mat()
+    for part, v0 in zip(sat, sat_verts_untouched):
+        part.vertices = np.matmul(v0, rotation_matrix.T)
 
     # Create and name elements for plot 1
     omega_x_point, omega_y_point, omega_z_point = (
@@ -209,9 +215,9 @@ if __name__ == "__main__":
         z_vec = (quaternion * (pure_quaternion_z * conjugate_quaternion)).return_vec()
         xyz_coords = np.append(xyz_coords, [[x_vec, y_vec, z_vec]], axis=0)
 
-    arrow_x = Arrow(start_pt=(0, 0, 0), end_pt=(1, 0, 0), c="red", res=50)
-    arrow_y = Arrow(start_pt=(0, 0, 0), end_pt=(0, 1, 0), c="blue", res=50)
-    arrow_z = Arrow(start_pt=(0, 0, 0), end_pt=(0, 0, 1), c="yellow", res=50)
+    arrow_x = Arrow(start_pt=(0, 0, 0), end_pt=(1, 0, 0), c="red", res=50, alpha=0.5)
+    arrow_y = Arrow(start_pt=(0, 0, 0), end_pt=(0, 1, 0), c="blue", res=50, alpha=0.5)
+    arrow_z = Arrow(start_pt=(0, 0, 0), end_pt=(0, 0, 1), c="yellow", res=50, alpha=0.5)
 
     axs = Axes(
         xrange=(-1.25, 1.25),
@@ -227,6 +233,30 @@ if __name__ == "__main__":
     )
 
     text = Text2D(c="white", bg="k", alpha=1, pos="top-right")
+
+    sat_raw = load_obj(
+        r"C:\dev\spinsat\assets\cubesat.obj",
+        mtl_file=r"C:\dev\spinsat\assets\cubesat.mtl",
+    )
+
+    # Calculate scale factor
+    sat = []
+    max_length = 0
+    for part in sat_raw:
+        if part.npoints > 0:
+            xmin, xmax, ymin, ymax, zmin, zmax = part.bounds()
+            part_max_length = max(xmax - xmin, ymax - ymin, zmax - zmin)
+            max_length = max(max_length, part_max_length)
+            sat.append(part)
+
+    scale_factor = 1 / (max_length / 2)
+
+    # Scale each part down and create a copy
+    sat_verts_untouched = []
+    for part in sat:
+        v0 = np.array(part.vertices) * scale_factor
+        part.vertices = v0.copy()
+        sat_verts_untouched.append(v0)
 
     # ==================== Set up code for plot 1 ====================
     plot_1_title = Text2D("Angular Velocity Plot", c="white", bg="k", alpha=1)
@@ -350,6 +380,7 @@ if __name__ == "__main__":
 
     plt.show(
         plot_0_title,
+        sat,
         at=0,
         azimuth=45,
         elevation=30,
