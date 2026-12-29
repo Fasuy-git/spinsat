@@ -7,6 +7,12 @@ from .quaternion import Quaternion
 
 
 @dataclass
+class ReactionWheelData:
+    max_torque: float
+    time_const: float
+
+
+@dataclass
 class SimulationData:
     inertia_matrix: np.ndarray
     quaternion_initial: "Quaternion"
@@ -17,7 +23,7 @@ class SimulationData:
     Kp: float
     Ki: float
     Kd: float
-    reaction_wheel_tau_max: float
+    rw: ReactionWheelData
 
     @classmethod
     def from_json(cls, json_path):
@@ -39,7 +45,11 @@ class SimulationData:
         Kp = json_data["control_parameters"]["Kp"]
         Ki = json_data["control_parameters"]["Ki"]
         Kd = json_data["control_parameters"]["Kd"]
-        reaction_wheel_tau_max = json_data["reaction_wheel"]["max_torque"]
+
+        # Unpack reaction wheel data into its dataclass
+        max_torque = json_data["reaction_wheel"]["max_torque"]
+        time_constant = json_data["reaction_wheel"]["time_constant"]
+        reaction_wheel_data = ReactionWheelData(max_torque, time_constant)
 
         return cls(
             inertia_matrix,
@@ -51,7 +61,7 @@ class SimulationData:
             Kp,
             Ki,
             Kd,
-            reaction_wheel_tau_max,
+            reaction_wheel_data,
         )
 
 
@@ -67,7 +77,7 @@ class AttitudeSimulation:
         omega_0 = self.sim_data.omega_initial
         tau_0 = [0, 0, 0]
         z_0 = [0, 0, 0]
-        tau_max = self.sim_data.reaction_wheel_tau_max
+        rw_data = self.sim_data.rw
 
         # Save initial state variable
         self.data_history = np.array(
@@ -79,12 +89,12 @@ class AttitudeSimulation:
             ]
         )
 
-        q, omega, tau, z = q_0, omega_0, tau_0, z_0
+        q, omega, tau_old, z = q_0, omega_0, tau_0, z_0
 
         # Iterate through simulation time
         for t in self.simulation_time:
             # Calculate next state
-            q, omega, z, tau = self.next_step(q, omega, z, tau_max)
+            q, omega, z, tau = self.next_step(q, omega, z, tau_old, rw_data)
 
             # Store results
             state_variable = np.concatenate(
@@ -93,22 +103,36 @@ class AttitudeSimulation:
 
             self.data_history = np.append(self.data_history, [state_variable], axis=0)
 
+            # Update tau_old
+            tau_old = tau
+
         return self.data_history
 
     def next_step(
-        self, q: "Quaternion", omega: np.ndarray, z: np.ndarray, tau_max: float
+        self,
+        q: "Quaternion",
+        omega: np.ndarray,
+        z: np.ndarray,
+        tau_old: np.ndarray,
+        rw: ReactionWheelData,
     ):
 
         dt = self.sim_data.timestep
 
         # Calculate torque vector from PID method
         tau_next, z_next = self.pid_controller(q, omega, z)
+
         # Limit the demanded torque to what the reaction wheels can actually provided
-        tau_next = np.clip(tau_next, -tau_max, tau_max)
+        tau_demanded = np.clip(tau_next, -rw.max_torque, rw.max_torque)
+
+        # Compute actual torque using reaction wheel model and demanded torque
+        tau_next_true = tau_demanded + (tau_old - tau_demanded) * np.exp(
+            -dt / rw.time_const
+        )
 
         # Step forward angular velocity vector
         omega_dot = self.attitude_dynamics(
-            tau_next, omega, self.sim_data.inertia_matrix
+            tau_next_true, omega, self.sim_data.inertia_matrix
         )
         omega_next = omega + omega_dot * dt
 
@@ -117,7 +141,7 @@ class AttitudeSimulation:
         q_next = q + q_dot * dt
         q_next = q_next.normalise()
 
-        return q_next, omega_next, z_next, tau_next
+        return q_next, omega_next, z_next, tau_next_true
 
     def pid_controller(self, q: "Quaternion", omega: np.ndarray, z: np.ndarray):
         """Return torque vector for inputted quaternion, angular vel vector and steady state err"""
