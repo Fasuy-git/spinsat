@@ -36,6 +36,9 @@ if __name__ == "__main__":
         "tau_x",
         "tau_y",
         "tau_z",
+        "omega_rw_x",
+        "omega_rw_y",
+        "omega_rw_z",
     ]
     data = pd.DataFrame(data, columns=columns)
     data.to_csv("data.csv")

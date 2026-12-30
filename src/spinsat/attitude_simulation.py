@@ -8,7 +8,10 @@ from .quaternion import Quaternion
 
 @dataclass
 class ReactionWheelData:
+    inertia: float
+    initial_speed: np.ndarray
     max_torque: float
+    max_angular_momentum: float
     time_const: float
 
 
@@ -49,7 +52,13 @@ class SimulationData:
         # Unpack reaction wheel data into its dataclass
         max_torque = json_data["reaction_wheel"]["max_torque"]
         time_constant = json_data["reaction_wheel"]["time_constant"]
-        reaction_wheel_data = ReactionWheelData(max_torque, time_constant)
+        inertia = json_data["reaction_wheel"]["inertia"]
+        initial_speed = np.array(json_data["reaction_wheel"]["initial_wheel_speeds"])
+        max_angular_momentum = json_data["reaction_wheel"]["max_angular_momentum"]
+
+        reaction_wheel_data = ReactionWheelData(
+            inertia, initial_speed, max_torque, max_angular_momentum, time_constant
+        )
 
         return cls(
             inertia_matrix,
@@ -78,27 +87,30 @@ class AttitudeSimulation:
         tau_0 = [0, 0, 0]
         z_0 = [0, 0, 0]
         rw_data = self.sim_data.rw
+        omega_rw_0 = rw_data.initial_speed
 
         # Save initial state variable
         self.data_history = np.array(
             [
                 np.concatenate(
-                    (t_0, q_0.to_array(), omega_0, tau_0),
+                    (t_0, q_0.to_array(), omega_0, tau_0, omega_rw_0),
                     axis=None,
                 )
             ]
         )
 
-        q, omega, tau_old, z = q_0, omega_0, tau_0, z_0
+        q, omega, tau_old, z, omega_rw = q_0, omega_0, tau_0, z_0, omega_rw_0
 
         # Iterate through simulation time
         for t in self.simulation_time:
             # Calculate next state
-            q, omega, z, tau = self.next_step(q, omega, z, tau_old, rw_data)
+            q, omega, z, tau, omega_rw = self.next_step(
+                q, omega, z, tau_old, rw_data, omega_rw
+            )
 
             # Store results
             state_variable = np.concatenate(
-                ([t + self.sim_data.timestep], q.to_array(), omega, tau)
+                ([t + self.sim_data.timestep], q.to_array(), omega, tau, omega_rw)
             )
 
             self.data_history = np.append(self.data_history, [state_variable], axis=0)
@@ -115,6 +127,7 @@ class AttitudeSimulation:
         z: np.ndarray,
         tau_old: np.ndarray,
         rw: ReactionWheelData,
+        omega_rw: np.ndarray,
     ):
 
         dt = self.sim_data.timestep
@@ -132,16 +145,19 @@ class AttitudeSimulation:
 
         # Step forward angular velocity vector
         omega_dot = self.attitude_dynamics(
-            tau_next_true, omega, self.sim_data.inertia_matrix
+            tau_next_true, omega, self.sim_data.inertia_matrix, omega_rw, rw
         )
         omega_next = omega + omega_dot * dt
+
+        # Compute new reaction wheel angular velocity
+        omega_rw_next = omega_rw - (tau_next_true / rw.inertia) * dt
 
         # Step forward quaternion dynamics using new omega and normalise
         q_dot = self.quaternion_dynamics(q, omega_next)
         q_next = q + q_dot * dt
         q_next = q_next.normalise()
 
-        return q_next, omega_next, z_next, tau_next_true
+        return q_next, omega_next, z_next, tau_next_true, omega_rw_next
 
     def pid_controller(self, q: "Quaternion", omega: np.ndarray, z: np.ndarray):
         """Return torque vector for inputted quaternion, angular vel vector and steady state err"""
@@ -167,16 +183,22 @@ class AttitudeSimulation:
 
         return tau, z
 
-    def attitude_dynamics(self, torque_vector, omega, inertia):
+    def attitude_dynamics(
+        self, torque_vector, omega, inertia, omega_rw, reaction_wheel_data
+    ):
         """Computes angular momentum and angular acc vectors from inertia matrix and omega"""
         # Link: https://en.wikipedia.org/wiki/Euler%27s_equations_(rigid_body_dynamics)
 
-        # Compute angular momentum vector and inverted inertia matrix
-        angular_momentum = np.matmul(inertia, omega)
+        # Compute quantities for spacecraft
+        spacecraft_angular_momentum = np.matmul(inertia, omega)
         inverse_inertia = np.linalg.inv(inertia)
 
-        omega_dot = np.matmul(inverse_inertia, torque_vector) + np.matmul(
-            inverse_inertia, -np.cross(omega, angular_momentum)
+        # Compute quantities for reaction wheel
+        rw_angular_momentum = reaction_wheel_data.inertia * omega_rw
+
+        omega_dot = np.matmul(inverse_inertia, torque_vector) - np.matmul(
+            inverse_inertia,
+            np.cross(omega, (spacecraft_angular_momentum + rw_angular_momentum)),
         )
 
         return omega_dot
